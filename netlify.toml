@@ -1,7 +1,7 @@
 [build]
 functions = "netlify/functions"
-publish = "dist"
-command = "npm run build"
+publish = "."
+command = "echo 'No build step required'"
 
 [dev]
 functions = "netlify/functions"

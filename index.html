@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>URL Metadata Scraper Test</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        
+        h1 {
+            color: #333;
+            margin-bottom: 30px;
+            text-align: center;
+        }
+        
+        .input-group {
+            margin-bottom: 20px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #555;
+        }
+        
+        input[type="url"] {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 16px;
+            transition: border-color 0.3s ease;
+        }
+        
+        input[type="url"]:focus {
+            outline: none;
+            border-color: #007bff;
+        }
+        
+        button {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: background-color 0.3s ease;
+        }
+        
+        button:hover {
+            background: #0056b3;
+        }
+        
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+        
+        .result {
+            margin-top: 30px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            border-left: 4px solid #007bff;
+        }
+        
+        .error {
+            border-left-color: #dc3545;
+            background: #f8d7da;
+            color: #721c24;
+        }
+        
+        .metadata-item {
+            margin-bottom: 15px;
+        }
+        
+        .metadata-label {
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 5px;
+        }
+        
+        .metadata-value {
+            color: #666;
+            word-break: break-all;
+        }
+        
+        .metadata-image {
+            max-width: 200px;
+            border-radius: 8px;
+            margin-top: 10px;
+        }
+        
+        .loading {
+            text-align: center;
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>URL Metadata Scraper</h1>
+        
+        <form id="urlForm">
+            <div class="input-group">
+                <label for="urlInput">Enter URL to scrape metadata:</label>
+                <input 
+                    type="url" 
+                    id="urlInput" 
+                    placeholder="https://example.com"
+                    required
+                >
+            </div>
+            <button type="submit" id="submitBtn">Scrape Metadata</button>
+        </form>
+        
+        <div id="result" style="display: none;"></div>
+    </div>
+
+    <script>
+        const form = document.getElementById('urlForm');
+        const urlInput = document.getElementById('urlInput');
+        const submitBtn = document.getElementById('submitBtn');
+        const resultDiv = document.getElementById('result');
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const url = urlInput.value.trim();
+            if (!url) return;
+
+            // Show loading state
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Scraping...';
+            resultDiv.style.display = 'block';
+            resultDiv.className = 'result';
+            resultDiv.innerHTML = '<div class="loading">Fetching metadata...</div>';
+
+            try {
+                const response = await fetch(`/.netlify/functions/metascraper?url=${encodeURIComponent(url)}`);
+                const data = await response.json();
+
+                if (response.ok) {
+                    displayMetadata(data.data);
+                } else {
+                    throw new Error(data.error || 'Failed to fetch metadata');
+                }
+            } catch (error) {
+                displayError(error.message);
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Scrape Metadata';
+            }
+        });
+
+        function displayMetadata(metadata) {
+            resultDiv.className = 'result';
+            
+            let html = '<h3>Metadata Results:</h3>';
+            
+            if (metadata.title) {
+                html += `
+                    <div class="metadata-item">
+                        <div class="metadata-label">Title:</div>
+                        <div class="metadata-value">${escapeHtml(metadata.title)}</div>
+                    </div>
+                `;
+            }
+            
+            if (metadata.description) {
+                html += `
+                    <div class="metadata-item">
+                        <div class="metadata-label">Description:</div>
+                        <div class="metadata-value">${escapeHtml(metadata.description)}</div>
+                    </div>
+                `;
+            }
+            
+            if (metadata.url) {
+                html += `
+                    <div class="metadata-item">
+                        <div class="metadata-label">URL:</div>
+                        <div class="metadata-value">
+                            <a href="${escapeHtml(metadata.url)}" target="_blank">${escapeHtml(metadata.url)}</a>
+                        </div>
+                    </div>
+                `;
+            }
+            
+            if (metadata.image) {
+                html += `
+                    <div class="metadata-item">
+                        <div class="metadata-label">Image:</div>
+                        <div class="metadata-value">
+                            <img src="${escapeHtml(metadata.image)}" alt="Preview" class="metadata-image" onerror="this.style.display='none'">
+                            <br><a href="${escapeHtml(metadata.image)}" target="_blank">${escapeHtml(metadata.image)}</a>
+                        </div>
+                    </div>
+                `;
+            }
+            
+            if (metadata.logo) {
+                html += `
+                    <div class="metadata-item">
+                        <div class="metadata-label">Logo:</div>
+                        <div class="metadata-value">
+                            <img src="${escapeHtml(metadata.logo)}" alt="Logo" class="metadata-image" onerror="this.style.display='none'">
+                            <br><a href="${escapeHtml(metadata.logo)}" target="_blank">${escapeHtml(metadata.logo)}</a>
+                        </div>
+                    </div>
+                `;
+            }
+            
+            if (Object.keys(metadata).length === 0) {
+                html += '<div class="metadata-value">No metadata found for this URL.</div>';
+            }
+            
+            resultDiv.innerHTML = html;
+        }
+
+        function displayError(message) {
+            resultDiv.className = 'result error';
+            resultDiv.innerHTML = `
+                <h3>Error:</h3>
+                <div class="metadata-value">${escapeHtml(message)}</div>
+            `;
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+    </script>
+</body>
+</html>
